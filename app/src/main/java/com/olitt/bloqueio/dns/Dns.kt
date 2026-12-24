@@ -100,7 +100,7 @@ object Dns {
             else -> return reply(m, q, 0, null)
         }
         val r = ByteBuffer.allocate(12 + size)
-        r.putShort(0xC00C.toShort()).putShort(q.type.toShort()).putShort(1).putInt(30).putShort(size.toShort())
+        r.putShort(0xC00C.toShort()).putShort(q.type.toShort()).putShort(1).putInt(10).putShort(size.toShort())
         return reply(m, q, 0, r.array())
     }
 

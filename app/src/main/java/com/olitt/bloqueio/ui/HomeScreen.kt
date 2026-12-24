@@ -30,7 +30,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -92,10 +98,17 @@ fun HomeScreen(onTurnOn: () -> Unit, onSettings: () -> Unit) {
     val ink = if (on) Color.White else Navy
     val today = numbers?.week?.lastOrNull()
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    val scroll = rememberScrollState()
+    var heroHeight by remember { mutableIntStateOf(Int.MAX_VALUE) }
+    val strip = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val pastHero by remember { derivedStateOf { scroll.value > heroHeight - 80 } }
+
+    Box(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
         Column(
             Modifier
                 .fillMaxWidth()
+                .onSizeChanged { heroHeight = it.height }
                 .clip(RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp))
                 .background(background)
                 .statusBarsPadding()
@@ -140,7 +153,7 @@ fun HomeScreen(onTurnOn: () -> Unit, onSettings: () -> Unit) {
                     else -> "barrados hoje"
                 },
                 style = MaterialTheme.typography.titleMedium,
-                color = ink,
+                color = Navy,
                 textAlign = TextAlign.Center,
             )
             Box(Modifier.padding(top = 16.dp)) {
@@ -187,6 +200,9 @@ fun HomeScreen(onTurnOn: () -> Unit, onSettings: () -> Unit) {
                 }
             }
         }
+    }
+    // Mantém a hora e a bateria legíveis enquanto a tela rola.
+    Box(Modifier.fillMaxWidth().height(strip).background(if (pastHero) Paper else background))
     }
 }
 

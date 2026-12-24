@@ -18,6 +18,10 @@ def nodes():
         try: return list(ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml").decode(errors="replace")).iter("node"))
         except ET.ParseError: time.sleep(1)
     return []
+def calm():  # o emulador lento às vezes mostra "não está respondendo" de outros apps
+    p = find("Close app", exact=True) or find("Wait", exact=True)
+    if p: sh(f"input tap {p[0]} {p[1]}"); time.sleep(2)
+    return bool(p)
 def texts(): return [v for e in nodes() for v in (e.get("text"), e.get("content-desc")) if v]
 def find(text, exact=False, last=False):
     for e in (reversed(nodes()) if last else nodes()):
@@ -33,6 +37,7 @@ def wait(text, secs=25, **k):
     while time.time() < stop:
         p = find(text, **k)
         if p: return p
+        if calm() and PKG not in sh("dumpsys activity activities | grep -m1 ResumedActivity"): sh(f"am start -n {PKG}/.MainActivity")
         time.sleep(1)
     shot("erro"); check("achar na tela: " + text, False, str(texts())); end()
 def tap(text, **k): x, y = wait(text, **k); sh(f"input tap {x} {y}"); time.sleep(1.2)
@@ -40,7 +45,7 @@ def tab(t): tap(t, exact=True, last=True)
 def ip(domain):
     m = re.search(r"PING \S+ \(([\d.]+)\)", sh(f"ping -c 1 -W 1 {domain} 2>&1")); return m[1] if m else None
 def barred(d): i = ip(d); return i in ("0.0.0.0", "127.0.0.1"), i
-def vpn(): return "tun" in sh("ip -o link") 
+def vpn(): return "tun0" in sh("ip -o link") 
 
 adb("logcat", "-G", "8M")
 size = re.search(r"(\d+)x(\d+)", sh("wm size")); W, H = int(size[1]), int(size[2])
@@ -48,7 +53,7 @@ for _ in range(30):
     if ip("example.com"): break
     time.sleep(2)
 say("antes:", {d: ip(d) for d in ("google.com", "googleads.g.doubleclick.net", "bet365.com")})
-adb("install", "-r", sys.argv[1]); sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(3)
+time.sleep(20); calm(); adb("install", "-r", sys.argv[1]); sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(3)
 wait("Ligar a proteção"); shot("boas-vindas"); tap("Ligar a proteção"); time.sleep(2)
 if find("Allow", exact=True): tap("Allow", exact=True); time.sleep(2)
 shot("aviso-vpn"); tap("OK", exact=True); time.sleep(4)
@@ -59,8 +64,12 @@ b, i = barred("bet365.com"); check("bet passa com a opção desligada", not b an
 # muitos pedidos de uma vez
 t = time.time(); out = sh("for i in $(seq 1 150); do (ping -c 1 -W 1 x$i.doubleclick.net 2>&1 | head -1) & done; wait"); ok = out.count("(0.0.0.0)") + out.count("(127.0.0.1)")
 check("150 pedidos juntos", ok >= 148, f"{ok} em {time.time() - t:.1f}s")
-sh("am start -a android.intent.action.VIEW -d https://www.uol.com.br"); time.sleep(15); shot("site-no-navegador")
-sh(f"am start -n {PKG}/.MainActivity"); time.sleep(4); shot("inicio-com-numeros")
+sh("am start -a android.intent.action.VIEW -d https://www.uol.com.br"); time.sleep(8)
+for t in ("Accept & continue", "Use without an account", "No thanks", "Got it", "No, thanks"):
+    p = find(t)
+    if p: sh(f"input tap {p[0]} {p[1]}"); time.sleep(3)
+time.sleep(20); shot("site-no-navegador")
+sh(f"am start -n {PKG}/.MainActivity"); time.sleep(4); shot("inicio-com-numeros"); say("donos/apps:", texts()[:60])
 sh(f"input swipe {W//2} {int(H*.8)} {W//2} {int(H*.2)} 400"); shot("inicio-embaixo"); sh(f"input swipe {W//2} {int(H*.3)} {W//2} {int(H*.9)} 200")
 tab("Atividade"); time.sleep(2); shot("atividade"); say("linhas:", texts()[:40])
 tap("doubleclick.net"); time.sleep(1); shot("detalhe"); 
@@ -72,7 +81,7 @@ tap("Apps liberados"); time.sleep(3); shot("apps"); sh("input keyevent 4"); time
 tap("Suas regras"); time.sleep(1); shot("regras"); tap("Tirar"); time.sleep(3); check("barra de novo sem a regra", *barred(name)); sh("input keyevent 4"); time.sleep(1)
 sh(f"input swipe {W//2} {int(H*.8)} {W//2} {int(H*.2)} 400"); time.sleep(1); shot("ajustes-embaixo")
 tab("Início"); time.sleep(1); tap("Pausar"); shot("menu-pausa"); tap("5 minutos"); time.sleep(2); shot("pausado")
-b, i = barred("y1.doubleclick.net"); check("pausa deixa passar", not b, i); tap("Voltar agora"); time.sleep(2); check("volta da pausa", *barred("y2.doubleclick.net"))
+b, i = barred("googleads.g.doubleclick.net"); check("pausa deixa passar", i is not None and not b, i); tap("Voltar agora"); time.sleep(2); check("volta da pausa", *barred("googleads.g.doubleclick.net"))
 sh("svc wifi disable; svc data disable"); time.sleep(4); sh("svc wifi enable; svc data enable"); time.sleep(12)
 check("continua depois de trocar de rede", *barred("y3.doubleclick.net")); b, i = barred("example.org"); check("internet volta depois de trocar de rede", i is not None and not b, i)
 adb("reboot"); adb("wait-for-device", t=300)

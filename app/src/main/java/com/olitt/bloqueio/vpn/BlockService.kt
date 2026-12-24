@@ -46,6 +46,7 @@ class BlockService : VpnService() {
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     @Volatile private var servers: List<InetAddress> = emptyList()
     private val appNames = LruCache<Int, String>(100)
+    private var dns = DNS_B
     private lateinit var cm: ConnectivityManager
 
     override fun onCreate() {
@@ -61,8 +62,14 @@ class BlockService : VpnService() {
                 shutdown()
                 return START_NOT_STICKY
             }
-            PAUSE -> pause(this, 10)
-            RESUME -> pause(this, 0)
+            PAUSE -> {
+                pause(this, 10)
+                return START_STICKY
+            }
+            RESUME -> {
+                pause(this, 0)
+                return START_STICKY
+            }
         }
         // Também chega aqui quando o Android religa sozinho ou com "VPN sempre ativa".
         if (engine == null || intent?.action == RESTART) scope.launch { open() }
@@ -74,11 +81,14 @@ class BlockService : VpnService() {
         try {
             Filter.reload(this)
             if (networkCallback == null) watchNetwork()
+            // O Android guarda respostas de DNS em memória. Trocar o endereço do servidor o faz
+            // esquecer tudo, e a mudança (regra, bets, pausa) vale na hora.
+            dns = if (dns == DNS_A) DNS_B else DNS_A
             val builder = Builder()
                 .setSession("Olitt Bloqueio")
                 .addAddress(LOCAL, 32)
-                .addDnsServer(DNS)
-                .addRoute(DNS, 32)
+                .addDnsServer(dns)
+                .addRoute(dns, 32)
                 .allowFamily(OsConstants.AF_INET)
                 .allowFamily(OsConstants.AF_INET6)
                 .setMtu(DnsEngine.MTU)
@@ -125,7 +135,7 @@ class BlockService : VpnService() {
 
     private fun watchNetwork() {
         fun use(lp: LinkProperties?) {
-            val found = lp?.dnsServers.orEmpty().filter { it.hostAddress != DNS }
+            val found = lp?.dnsServers.orEmpty().filter { it.hostAddress != DNS_A && it.hostAddress != DNS_B }
             val next = (found.take(3) + FALLBACK).distinct()
             if (next != servers) {
                 servers = next
@@ -213,7 +223,8 @@ class BlockService : VpnService() {
         private const val CHANNEL = "protecao"
         private const val ID = 1
         private const val LOCAL = "10.111.222.1"
-        private const val DNS = "10.111.222.2"
+        private const val DNS_A = "10.111.222.2"
+        private const val DNS_B = "10.111.222.3"
         private val FALLBACK = listOf("1.1.1.1", "8.8.8.8").map { InetAddress.getByName(it) }
         private const val START = "start"
         private const val STOP = "stop"
@@ -247,6 +258,7 @@ class BlockService : VpnService() {
             val until = if (minutes == 0) 0L else System.currentTimeMillis() + minutes * 60_000L
             Prefs.setPausedUntil(c, until)
             pausedUntil.value = until
+            restart(c)
             refreshTile(c)
         }
 

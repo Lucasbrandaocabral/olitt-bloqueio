@@ -23,7 +23,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -106,7 +108,9 @@ private val type = Typography(
 
 @Composable
 fun OlittTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = colors, typography = type, content = content)
+    MaterialTheme(colorScheme = colors, typography = type) {
+        CompositionLocalProvider(LocalContentColor provides Navy, content = content)
+    }
 }
 
 /**
@@ -178,12 +182,12 @@ fun OlittNavBar(items: List<NavItem>, current: Int, onSelect: (Int) -> Unit) {
                     .clip(RoundedCornerShape(50))
                     .background(if (active) Coral else Paper)
                     .clickable(role = Role.Tab, onClickLabel = item.label) { onSelect(i) }
-                    .padding(horizontal = 18.dp, vertical = 13.dp),
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(painterResource(item.icon), contentDescription = null, tint = tint)
-                Text(item.label, style = MaterialTheme.typography.labelLarge, color = tint)
+                Text(item.label, style = MaterialTheme.typography.labelLarge, color = tint, maxLines = 1, softWrap = false)
             }
         }
     }
