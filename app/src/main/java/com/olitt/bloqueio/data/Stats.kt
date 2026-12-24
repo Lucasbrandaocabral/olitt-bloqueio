@@ -125,7 +125,7 @@ object Owners {
         "Unity" to "unityads.unity3d.com", "AppLovin" to "applovin.com applvn.com", "ironSource" to "ironsrc.com ironsrc.mobi supersonicads.com",
         "Criteo" to "criteo.com criteo.net", "Taboola" to "taboola.com taboolasyndication.com", "Outbrain" to "outbrain.com outbrainimg.com zemanta.com",
         "TikTok" to "pangleglobal.com pangle.io analytics.tiktok.com ads.tiktok.com", "Vungle" to "vungle.com liftoff.io", "InMobi" to "inmobi.com inmobicdn.net",
-        "Xandr" to "adnxs.com", "The Trade Desk" to "adsrvr.org", "Teads" to "teads.tv", "Hotjar" to "hotjar.com", "Comscore" to "scorecardresearch.com", "Chartbeat" to "chartbeat.com chartbeat.net", "Permutive" to "permutive.app permutive.com",
+        "Xandr" to "adnxs.com", "Rubicon" to "rubiconproject.com", "PubMatic" to "pubmatic.com", "The Trade Desk" to "adsrvr.org", "Teads" to "teads.tv", "Hotjar" to "hotjar.com", "Comscore" to "scorecardresearch.com", "Chartbeat" to "chartbeat.com chartbeat.net", "Permutive" to "permutive.app permutive.com",
     ).flatMap { (n, ds) -> ds.split(' ').map { it to n } }.toMap()
     private val second = setOf("com", "net", "org", "gov", "bet", "co", "edu", "blog", "ind", "art", "tv")
 

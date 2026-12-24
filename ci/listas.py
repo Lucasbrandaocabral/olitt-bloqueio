@@ -9,8 +9,9 @@ OK = {"StevenBlack", "adaway.org", "add.2o7Net", "add.Risk", "add.Spam", "Badd-B
 # Nunca barrar: sem estes, coisas comuns do celular param.
 NEVER = {"localhost", "connectivitycheck.gstatic.com", "clients3.google.com", "play.googleapis.com", "s.youtube.com", "graph.facebook.com", "t.co", "bit.ly"}
 
-# Antifraude de bancos e lojas: barrar pode travar compra ou login.
-NEVER_NETS = ("online-metrix.net", "threatmetrix.com", "sift.com", "siftscience.com", "riskified.com", "forter.com", "clearsale.com.br", "konduto.com", "nsureapi.com", "perimeterx.net", "px-cdn.net", "arkoselabs.com", "hcaptcha.com")
+# Barrar estes trava compra, login de assinante, notificação, link que abre app ou aviso de cookies.
+NEVER_NETS = ("online-metrix.net", "threatmetrix.com", "sift.com", "siftscience.com", "riskified.com", "forter.com", "clearsale.com.br", "konduto.com", "nsureapi.com", "perimeterx.net", "px-cdn.net", "arkoselabs.com", "hcaptcha.com",
+              "onesignal.com", "pushwoosh.com", "tinypass.com", "piano.io", "onelink.me", "app.link", "branch.io", "onetrust.com", "tiqcdn.com")
 def get(path):
     for i in range(6):
         try: return urllib.request.urlopen(RAW + path, timeout=60).read().decode("utf-8", "replace")

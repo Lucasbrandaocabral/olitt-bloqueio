@@ -97,7 +97,7 @@ name = next((x for x in texts() if x.endswith("doubleclick.net")), "?"); tap("Li
 b, i = barred(name); check("liberar um endereço: " + name, not b, i)
 tab("Ajustes"); time.sleep(1); shot("ajustes"); y = wait("Bets e cassinos")[1]; sh(f"input tap {int(W*.86)} {y+20}"); time.sleep(4)
 check("busca normal com adulto desligado", ip("www.google.com") != SAFE, ip("www.google.com"))
-y = wait("Conteúdo adulto")[1]; sh(f"input tap {int(W*.86)} {y+20}"); time.sleep(4)
+y = wait("Conteúdo adulto")[1]; sh(f"input tap {int(W*.86)} {y+45}"); time.sleep(4)
 check("busca segura do Google", ip("www.google.com") == SAFE, ip("www.google.com")); check("barra site adulto", *barred("www.pornhub.com"))
 check("Firefox não fura o filtro", ip("use-application-dns.net") is None)
 check("barra bet365 depois de ligar", *barred("bet365.com")); check("barra .bet.br", *barred("www.betano.bet.br")); shot("ajustes-bets")

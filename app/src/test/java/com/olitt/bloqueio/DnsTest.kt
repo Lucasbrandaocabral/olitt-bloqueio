@@ -97,13 +97,13 @@ class DnsTest {
 
     @Test fun listasDeVerdade() {
         val ads = list("anuncios"); val bets = list("bets"); val adult = list("adulto")
-        for (d in listOf("googleads.g.doubleclick.net", "pagead2.googlesyndication.com", "ms.applovin.com", "unityads.unity3d.com", "cdn.taboola.com", "app-measurement.com", "adservice.google.com.br", "data.mistat.intl.xiaomi.com", "x.eulerian.net")) assertTrue(d, ads.contains(d))
+        for (d in listOf("googleads.g.doubleclick.net", "pagead2.googlesyndication.com", "ms.applovin.com", "unityads.unity3d.com", "cdn.taboola.com", "app-measurement.com", "adservice.google.com.br", "data.mistat.intl.xiaomi.com", "x.eulerian.net", "cdn.lib.getjad.io", "rec.ads.globo.com")) assertTrue(d, ads.contains(d))
         for (d in listOf("www.bet365.com", "betano.bet.br", "www.kto.bet.br")) assertTrue(d, bets.contains(d))
         assertTrue(adult.contains("www.pornhub.com"))
         // O que não pode parar de funcionar
         for (d in listOf("google.com", "www.google.com", "youtube.com", "i.ytimg.com", "whatsapp.net", "web.whatsapp.com", "mmg.whatsapp.net", "instagram.com", "graph.facebook.com",
             "itau.com.br", "bb.com.br", "caixa.gov.br", "nubank.com.br", "bradesco.com.br", "santander.com.br", "mercadopago.com.br", "mercadolivre.com.br", "gov.br", "pix.bcb.gov.br",
-            "api.device.xiaomi.net", "cdn.fds.api.xiaomi.com", "account.xiaomi.com", "login.live.com", "sts.microsoft.com", "gateway.icloud.com", "globo.com", "uol.com.br", "g1.globo.com", "s2.glbimg.com", "olx.com.br", "americanas.com.br", "correios.com.br", "primevideo.com", "disneyplus.com", "tiktokv.com", "web.telegram.org", "cdn.jsdelivr.net", "h.online-metrix.net", "ifood.com.br", "uber.com", "99app.com", "netflix.com", "spotify.com", "shopee.com.br", "magazineluiza.com.br", "github.com", "claude.ai",
+            "api.device.xiaomi.net", "cdn.fds.api.xiaomi.com", "account.xiaomi.com", "login.live.com", "sts.microsoft.com", "gateway.icloud.com", "globo.com", "uol.com.br", "g1.globo.com", "s2.glbimg.com", "olx.com.br", "americanas.com.br", "correios.com.br", "primevideo.com", "disneyplus.com", "tiktokv.com", "web.telegram.org", "cdn.jsdelivr.net", "h.online-metrix.net", "api.onesignal.com", "onesignal.com", "buy.tinypass.com", "cookies.onetrust.com", "ifood.onelink.me", "imasdk.googleapis.com", "ifood.com.br", "uber.com", "99app.com", "netflix.com", "spotify.com", "shopee.com.br", "magazineluiza.com.br", "github.com", "claude.ai",
             "firebaseremoteconfig.googleapis.com", "fcm.googleapis.com", "mtalk.google.com", "play.googleapis.com", "android.clients.google.com", "connectivitycheck.gstatic.com")) {
             assertFalse("anuncios barrou $d", ads.contains(d)); assertFalse("bets barrou $d", bets.contains(d)); assertFalse("adulto barrou $d", adult.contains(d))
         }

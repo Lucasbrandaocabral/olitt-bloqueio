@@ -146,3 +146,27 @@ samsungadhub.com
 bigdata.ssp.samsung.com
 analytics.samsungknox.com
 ads.huawei.com
+# Vistas passando em g1, UOL, Terra, R7, Metrópoles, TechTudo, Letras, Olhar Digital, TudoGostoso, Climatempo
+permutive.app
+prmutv.co
+smilewanted.com
+loopme.me
+viralize.tv
+adnami.io
+dv.tech
+trvdp.com
+pbstck.com
+getjad.io
+getjan.io
+gravitec.net
+gravitec.media
+pushaddict.com
+notifpush.com
+hbagency.it
+soclminer.com.br
+newsroom.bi
+ads-library.globo.com
+ads-library.edglobo.com.br
+rec.ads.globo.com
+horizon-track.globo.com
+coletor-az.terra.com.br
