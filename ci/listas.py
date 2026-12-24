@@ -3,14 +3,19 @@
 StevenBlack/hosts junta várias fontes. Ficam de fora MVPS e someonewhocares (proíbem uso comercial),
 KADhosts (exige a mesma licença) e yoyo (não declara licença). Veja licencas/LISTAS.md.
 """
-import os, re, struct, sys, urllib.request
+import os, re, struct, sys, time, urllib.request
 RAW = "https://raw.githubusercontent.com/"
 OK = {"StevenBlack", "adaway.org", "add.2o7Net", "add.Risk", "add.Spam", "Badd-Boyz-Hosts", "hostsVN", "minecraft-hosts", "tiuxo", "UncheckyAds"}
 # Nunca barrar: sem estes, coisas comuns do celular param.
 NEVER = {"localhost", "connectivitycheck.gstatic.com", "clients3.google.com", "play.googleapis.com", "s.youtube.com", "graph.facebook.com", "t.co", "bit.ly"}
 
 def get(path):
-    return urllib.request.urlopen(RAW + path, timeout=60).read().decode("utf-8", "replace")
+    for i in range(6):
+        try: return urllib.request.urlopen(RAW + path, timeout=60).read().decode("utf-8", "replace")
+        except OSError as e:
+            print("tentando de novo:", path, e)
+            if i == 5: raise
+            time.sleep(5 * 2 ** i)
 def hosts(text, sections=None):
     on, out = sections is None, set()
     for line in text.splitlines():
