@@ -1,0 +1,86 @@
+"""Usa o app num emulador de verdade: liga a VPN, confere o que é barrado e salva prints em ./telas."""
+import os, re, subprocess, sys, time
+import xml.etree.ElementTree as ET
+PKG = "com.olitt.bloqueio"
+os.makedirs("telas", exist_ok=True)
+log = open("telas/log.txt", "w"); fails = []; n = [0]
+def say(*a): print(*a, flush=True); print(*a, file=log, flush=True)
+def adb(*a, t=180): return subprocess.run(["adb", *a], capture_output=True, timeout=t).stdout
+def sh(c, t=180): return adb("shell", c, t=t).decode(errors="replace")
+def shot(name):
+    n[0] += 1; time.sleep(1.2); open(f"telas/{n[0]:02d}-{name}.png", "wb").write(adb("exec-out", "screencap", "-p"))
+def check(name, ok, extra=""):
+    say("OK  " if ok else "ERRO", name, extra)
+    if not ok: fails.append(name)
+def nodes():
+    for _ in range(4):
+        sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1")
+        try: return list(ET.fromstring(adb("exec-out", "cat", "/sdcard/ui.xml").decode(errors="replace")).iter("node"))
+        except ET.ParseError: time.sleep(1)
+    return []
+def texts(): return [v for e in nodes() for v in (e.get("text"), e.get("content-desc")) if v]
+def find(text, exact=False, last=False):
+    for e in (reversed(nodes()) if last else nodes()):
+        for v in (e.get("text", ""), e.get("content-desc", "")):
+            if v and (v == text if exact else text.lower() in v.lower()):
+                l, t, r, b = map(int, re.findall(r"\d+", e.get("bounds"))); return (l + r) // 2, (t + b) // 2
+def end(): 
+    c = adb("logcat", "-d", "-b", "crash").decode(errors="replace"); check("sem fechar sozinho", PKG not in c, c[-2500:] if PKG in c else "")
+    say("LOG", adb("logcat", "-d", "-s", "OlittBloqueio").decode(errors="replace")[-1500:])
+    say("RESULTADO:", "FALHOU " + ", ".join(fails) if fails else "TUDO CERTO"); sys.exit(1 if fails else 0)
+def wait(text, secs=25, **k):
+    stop = time.time() + secs
+    while time.time() < stop:
+        p = find(text, **k)
+        if p: return p
+        time.sleep(1)
+    shot("erro"); check("achar na tela: " + text, False, str(texts())); end()
+def tap(text, **k): x, y = wait(text, **k); sh(f"input tap {x} {y}"); time.sleep(1.2)
+def tab(t): tap(t, exact=True, last=True)
+def ip(domain):
+    m = re.search(r"PING \S+ \(([\d.]+)\)", sh(f"ping -c 1 -W 1 {domain} 2>&1")); return m[1] if m else None
+def barred(d): i = ip(d); return i in ("0.0.0.0", "127.0.0.1"), i
+def vpn(): return "tun" in sh("ip -o link") 
+
+adb("logcat", "-G", "8M")
+size = re.search(r"(\d+)x(\d+)", sh("wm size")); W, H = int(size[1]), int(size[2])
+for _ in range(30):
+    if ip("example.com"): break
+    time.sleep(2)
+say("antes:", {d: ip(d) for d in ("google.com", "googleads.g.doubleclick.net", "bet365.com")})
+adb("install", "-r", sys.argv[1]); sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(3)
+wait("Ligar a proteção"); shot("boas-vindas"); tap("Ligar a proteção"); time.sleep(2)
+if find("Allow", exact=True): tap("Allow", exact=True); time.sleep(2)
+shot("aviso-vpn"); tap("OK", exact=True); time.sleep(4)
+check("VPN ligou", vpn()); shot("ligado-zerado")
+for d in ("googleads.g.doubleclick.net", "pagead2.googlesyndication.com", "ms.applovin.com", "cdn.taboola.com"): check("barra " + d, *barred(d))
+for d in ("google.com", "globo.com", "itau.com.br", "whatsapp.com", "wikipedia.org"): b, i = barred(d); check("passa " + d, i is not None and not b, i)
+b, i = barred("bet365.com"); check("bet passa com a opção desligada", not b and i is not None, i)
+# muitos pedidos de uma vez
+t = time.time(); out = sh("for i in $(seq 1 150); do (ping -c 1 -W 1 x$i.doubleclick.net 2>&1 | head -1) & done; wait"); ok = out.count("(0.0.0.0)") + out.count("(127.0.0.1)")
+check("150 pedidos juntos", ok >= 148, f"{ok} em {time.time() - t:.1f}s")
+sh("am start -a android.intent.action.VIEW -d https://www.uol.com.br"); time.sleep(15); shot("site-no-navegador")
+sh(f"am start -n {PKG}/.MainActivity"); time.sleep(4); shot("inicio-com-numeros")
+sh(f"input swipe {W//2} {int(H*.8)} {W//2} {int(H*.2)} 400"); shot("inicio-embaixo"); sh(f"input swipe {W//2} {int(H*.3)} {W//2} {int(H*.9)} 200")
+tab("Atividade"); time.sleep(2); shot("atividade"); say("linhas:", texts()[:40])
+tap("doubleclick.net"); time.sleep(1); shot("detalhe"); 
+name = next((x for x in texts() if x.endswith("doubleclick.net")), "?"); tap("Liberar este endereço"); time.sleep(3)
+b, i = barred(name); check("liberar um endereço: " + name, not b, i)
+tab("Ajustes"); time.sleep(1); shot("ajustes"); y = wait("Bets e cassinos")[1]; sh(f"input tap {int(W*.86)} {y+20}"); time.sleep(4)
+check("barra bet365 depois de ligar", *barred("bet365.com")); check("barra .bet.br", *barred("www.betano.bet.br")); shot("ajustes-bets")
+tap("Apps liberados"); time.sleep(3); shot("apps"); sh("input keyevent 4"); time.sleep(1)
+tap("Suas regras"); time.sleep(1); shot("regras"); tap("Tirar"); time.sleep(3); check("barra de novo sem a regra", *barred(name)); sh("input keyevent 4"); time.sleep(1)
+sh(f"input swipe {W//2} {int(H*.8)} {W//2} {int(H*.2)} 400"); time.sleep(1); shot("ajustes-embaixo")
+tab("Início"); time.sleep(1); tap("Pausar"); shot("menu-pausa"); tap("5 minutos"); time.sleep(2); shot("pausado")
+b, i = barred("y1.doubleclick.net"); check("pausa deixa passar", not b, i); tap("Voltar agora"); time.sleep(2); check("volta da pausa", *barred("y2.doubleclick.net"))
+sh("svc wifi disable; svc data disable"); time.sleep(4); sh("svc wifi enable; svc data enable"); time.sleep(12)
+check("continua depois de trocar de rede", *barred("y3.doubleclick.net")); b, i = barred("example.org"); check("internet volta depois de trocar de rede", i is not None and not b, i)
+adb("reboot"); adb("wait-for-device", t=300)
+for _ in range(90):
+    if sh("getprop sys.boot_completed").strip() == "1": break
+    time.sleep(2)
+time.sleep(35); check("religa sozinho depois de reiniciar", vpn()); check("barra depois de reiniciar", *barred("y4.doubleclick.net"))
+sh("input keyevent 82"); sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(5); shot("depois-de-reiniciar")
+x, y = wait("Proteção", exact=True); sh(f"input tap {x} {y}"); time.sleep(3); check("desliga no O", not vpn()); shot("desligado")
+b, i = barred("googleads.g.doubleclick.net"); check("internet normal desligado", i is not None and not b, i)
+end()

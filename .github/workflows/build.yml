@@ -1,0 +1,104 @@
+name: Gerar APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Montar as listas
+        run: python3 ci/listas.py app/src/main/assets
+      # Mesma assinatura em todo build: dá pra instalar a versão nova por cima da antiga.
+      - name: Chave de assinatura de teste
+        run: base64 -d ci/debug.keystore.b64 > ci/debug.keystore
+      - name: Testar e compilar
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle testReleaseUnitTest assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
+      - run: cp app/build/outputs/apk/release/app-release.apk olitt-bloqueio-teste-${{ github.run_number }}.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: olitt-bloqueio-teste-*.apk
+      - name: Abrir issue com o erro
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo '```'
+            grep -E "^e: |FAILED|AssertionError|error:|What went wrong" -A4 build.log | head -n 150 || true
+            echo '```'
+          } > issue.md
+          gh issue create --title "Build #${{ github.run_number }} falhou" --body-file issue.md
+
+  # Usa o app num Android virtual: 11 (celulares antigos) e 14.
+  telas:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 34]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+      - name: Acelerar o emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        id: uso
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_4
+          disable-animations: true
+          script: python3 ci/telas.py olitt-bloqueio-teste-${{ github.run_number }}.apk
+      - name: Publicar prints
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tar czf telas-${{ github.run_number }}-${{ matrix.api }}.tar.gz telas
+          gh release view telas >/dev/null 2>&1 || gh release create telas --prerelease --title "Prints dos testes" --notes "Prints automáticos. Não é uma versão do app." || true
+          gh release upload telas telas-${{ github.run_number }}-${{ matrix.api }}.tar.gz --clobber
+
+  # Só vira atualização para os celulares se passou nos testes de uso.
+  publicar:
+    needs: telas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: teste-${{ github.run_number }}
+          name: Olitt Bloqueio, teste ${{ github.run_number }}
+          prerelease: true
+          files: olitt-bloqueio-teste-*.apk
+          body: |
+            APK de teste gerado do commit ${{ github.sha }}. Baixe o .apk no celular e instale.
