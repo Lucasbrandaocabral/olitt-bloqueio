@@ -25,6 +25,12 @@ def hosts(text, sections=None):
         m = re.match(r"\s*(?:0\.0\.0\.0|127\.0\.0\.1)\s+([A-Za-z0-9._-]+)", line)
         if on and m and "." in m[1] and not re.fullmatch(r"[\d.]+", m[1]): out.add(m[1].lower().rstrip("."))
     return out - NEVER
+# Lista do anudeepND: nestas empresas ela barra também servidores de que o celular precisa.
+# O que é anúncio de fabricante está, escolhido a dedo, em listas/anuncios.txt.
+CARE = {"xiaomi.com", "xiaomi.net", "mi.com", "samsung.com", "microsoft.com", "live.com", "live.net", "apple.com", "icloud.com", "whatsapp.net", "googleapis.com", "googleusercontent.com", "akamaihd.net"}
+def careful(found):
+    parts = lambda d: {".".join(d.split(".")[i:]) for i in range(d.count("."))}
+    return {d for d in found if not parts(d) & CARE and (not d.endswith(".google.com") or "ad" in d.split(".")[0])}
 def mine(name):
     return {l.strip().lower() for l in open(f"listas/{name}.txt", encoding="utf-8") if l.strip() and l[0] != "#"}
 def fnv(s):
@@ -38,6 +44,6 @@ def write(out, name, exact, minimum):
     print(name, len(exact), "exatos,", len(s), "redes")
 out = sys.argv[1]
 os.makedirs(out, exist_ok=True)
-write(out, "anuncios", hosts(get("StevenBlack/hosts/master/hosts"), OK), 15000)
+write(out, "anuncios", hosts(get("StevenBlack/hosts/master/hosts"), OK) | careful(hosts(get("anudeepND/blacklist/master/adservers.txt"))), 40000)
 write(out, "bets", hosts(get("Sinfonietta/hostfiles/master/gambling-hosts")) | hosts(get("StevenBlack/hosts/master/alternates/gambling-only/hosts")), 2000)
 write(out, "adulto", hosts(get("Sinfonietta/hostfiles/master/pornography-hosts")), 5000)

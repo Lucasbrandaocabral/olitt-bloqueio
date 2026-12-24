@@ -7,7 +7,7 @@ import android.content.SharedPreferences
 enum class Kind(val key: String, val title: String, val text: String) {
     ADS("anuncios", "Anúncios e rastreadores", "Propaganda em sites, jogos e apps"),
     BETS("bets", "Bets e cassinos", "Casas de aposta, inclusive as .bet.br"),
-    ADULT("adulto", "Conteúdo adulto", "Sites de pornografia"),
+    ADULT("adulto", "Conteúdo adulto", "Sites de pornografia. Também liga a busca segura do Google"),
 }
 
 object Prefs {

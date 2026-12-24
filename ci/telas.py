@@ -45,6 +45,7 @@ def tab(t): tap(t, exact=True, last=True)
 def ip(domain):
     m = re.search(r"PING \S+ \(([\d.]+)\)", sh(f"ping -c 1 -W 1 {domain} 2>&1")); return m[1] if m else None
 def barred(d): i = ip(d); return i in ("0.0.0.0", "127.0.0.1"), i
+SAFE = "216.239.38.120"
 def vpn(): return "tun0" in sh("ip -o link") 
 
 adb("logcat", "-G", "8M")
@@ -69,13 +70,36 @@ for t in ("Accept & continue", "Use without an account", "No thanks", "Got it", 
     p = find(t)
     if p: sh(f"input tap {p[0]} {p[1]}"); time.sleep(3)
 time.sleep(20); shot("site-no-navegador")
+if "sites" in sys.argv:
+    for s in ("g1.globo.com", "www.terra.com.br", "www.r7.com", "www.metropoles.com", "www.techtudo.com.br", "www.letras.mus.br", "olhardigital.com.br", "www.tudogostoso.com.br", "www.climatempo.com.br", "www.gazetaesportiva.com"):
+        sh(f"am start -a android.intent.action.VIEW -d https://{s}"); time.sleep(9)
+        for _ in range(3): sh(f"input swipe {W//2} {int(H*.8)} {W//2} {int(H*.3)} 300"); time.sleep(2)
+        if s in ("g1.globo.com", "www.letras.mus.br"): shot("site-" + s)
 sh(f"am start -n {PKG}/.MainActivity"); time.sleep(4); shot("inicio-com-numeros"); say("donos/apps:", texts()[:60])
 sh(f"input swipe {W//2} {int(H*.8)} {W//2} {int(H*.2)} 400"); shot("inicio-embaixo"); sh(f"input swipe {W//2} {int(H*.3)} {W//2} {int(H*.9)} 200")
 tab("Atividade"); time.sleep(2); shot("atividade"); say("linhas:", texts()[:40])
+if "sites" in sys.argv:  # o que os sites pediram e passou
+    tap("Tudo", exact=True); time.sleep(1); seen, same = {}, 0
+    for _ in range(90):
+        before = len(seen); t = texts()
+        for i, x in enumerate(t):
+            if re.fullmatch(r"[a-z0-9_-]+(\.[a-z0-9_-]+)+", x): seen.setdefault(x, t[i - 1] if i else "")
+        same = same + 1 if len(seen) == before else 0
+        if same == 3: break
+        sh(f"input swipe {W//2} {int(H*.78)} {W//2} {int(H*.3)} 500")
+    say("PASSOU", " ".join(sorted(d for d, k in seen.items() if k != "Barrado"))); say("BARRADO", " ".join(sorted(d for d, k in seen.items() if k == "Barrado")))
+    tap("Barrados", exact=True); tab("Início"); tab("Atividade"); time.sleep(1)
+    for _ in range(40):
+        if find("doubleclick.net"): break
+        sh(f"input swipe {W//2} {int(H*.75)} {W//2} {int(H*.4)} 500")
 tap("doubleclick.net"); time.sleep(1); shot("detalhe"); 
 name = next((x for x in texts() if x.endswith("doubleclick.net")), "?"); tap("Liberar este endereço"); time.sleep(3)
 b, i = barred(name); check("liberar um endereço: " + name, not b, i)
 tab("Ajustes"); time.sleep(1); shot("ajustes"); y = wait("Bets e cassinos")[1]; sh(f"input tap {int(W*.86)} {y+20}"); time.sleep(4)
+check("busca normal com adulto desligado", ip("www.google.com") != SAFE, ip("www.google.com"))
+y = wait("Conteúdo adulto")[1]; sh(f"input tap {int(W*.86)} {y+20}"); time.sleep(4)
+check("busca segura do Google", ip("www.google.com") == SAFE, ip("www.google.com")); check("barra site adulto", *barred("www.pornhub.com"))
+check("Firefox não fura o filtro", ip("use-application-dns.net") is None)
 check("barra bet365 depois de ligar", *barred("bet365.com")); check("barra .bet.br", *barred("www.betano.bet.br")); shot("ajustes-bets")
 tap("Apps liberados"); time.sleep(3); shot("apps"); sh("input keyevent 4"); time.sleep(1)
 tap("Suas regras"); time.sleep(1); shot("regras"); tap("Tirar"); time.sleep(3); check("barra de novo sem a regra", *barred(name)); sh("input keyevent 4"); time.sleep(1)

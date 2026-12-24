@@ -134,7 +134,7 @@ fun SettingsScreen(onApps: () -> Unit, onRules: () -> Unit) {
 
         TextButton(onClick = { scope.launch(Dispatchers.IO) { Stats.get(ctx).clear() }; message = null }) { Text("Zerar os números") }
         Text(
-            "Listas: StevenBlack/hosts, AdAway (CC BY 3.0), Tiuxo (CC BY 4.0), Sinfonietta e outras. Fonte Gabarito (OFL).",
+            "Listas: StevenBlack/hosts, AdAway (CC BY 3.0), Tiuxo (CC BY 4.0), anudeepND, AdGuard CNAME, Sinfonietta e outras. Fonte Gabarito (OFL).",
             style = MaterialTheme.typography.bodySmall,
             color = Muted,
         )

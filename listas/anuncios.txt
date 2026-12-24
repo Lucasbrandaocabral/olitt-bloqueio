@@ -95,3 +95,54 @@ navdmp.com
 tailtarget.com
 denakop.com
 premiumads.com.br
+# Medição escondida atrás do endereço do próprio site (apelido, CNAME). Barrando a origem,
+# o app pega todos os apelidos. Escolhidos a partir de AdguardTeam/cname-trackers (MIT).
+2o7.net
+sc.omtrdc.net
+sc.adobedc.net
+data.adobedc.net
+eulerian.net
+eulerian.io
+at-o.net
+dnsdelegation.io
+storetail.io
+etracker.com
+webtrekk.net
+wt-eu02.net
+keyade.com
+wizaly.com
+parsely.com
+ntv.io
+postrelease.com
+edgetag.io
+attntags.com
+affex.org
+rdtk.io
+popcashjs.b-cdn.net
+ad-shield.cc
+ab1n.net
+iocnt.net
+ntvpforever.com
+utiq-aws.net
+# Gravação de tela em sites (Perflyst/PiHoleBlocklist, MIT)
+clicktale.net
+fullstory.com
+inspectlet.com
+decibelinsight.net
+luckyorange.com
+mouseflow.com
+mousestats.com
+smartlook.com
+mc.yandex.ru
+# Anúncio e medição de fabricantes de celular e TV
+ad.xiaomi.com
+ad.intl.xiaomi.com
+mistat.xiaomi.com
+mistat.intl.xiaomi.com
+mistat.india.xiaomi.com
+mistat.rus.xiaomi.com
+samsungads.com
+samsungadhub.com
+bigdata.ssp.samsung.com
+analytics.samsungknox.com
+ads.huawei.com

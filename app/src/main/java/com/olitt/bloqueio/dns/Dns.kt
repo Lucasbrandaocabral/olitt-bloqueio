@@ -106,30 +106,84 @@ object Dns {
 
     fun failed(m: ByteArray, q: Question): ByteArray = reply(m, q, 2, null)
 
+    /**
+     * Perguntas que existem para achar um DNS que fura o filtro. O Firefox só liga o DNS próprio
+     * sozinho se o primeiro nome existir; o segundo é onde a rede anuncia DNS alternativos (RFC 9462).
+     */
+    fun bypass(m: ByteArray, q: Question): ByteArray? = when {
+        q.name == "use-application-dns.net" -> reply(m, q, 3, null)
+        q.name == "resolver.arpa" || q.name.endsWith(".resolver.arpa") -> reply(m, q, 0, null)
+        else -> null
+    }
+
+    private val GOOGLE = Regex("""www\.google\.(com|cat|(com?\.)?[a-z]{2})""")
+
+    /** Endereço da versão com busca segura, mantida pelo próprio buscador; null se não for buscador. */
+    fun safeSearch(name: String): String? = when {
+        name == "www.bing.com" || name == "edgeservices.bing.com" -> "strict.bing.com"
+        name == "duckduckgo.com" || name == "www.duckduckgo.com" -> "safe.duckduckgo.com"
+        GOOGLE.matches(name) -> "forcesafesearch.google.com"
+        else -> null
+    }
+
+    private fun encode(name: String): ByteArray =
+        name.split('.').fold(ByteArray(0)) { a, part -> a + part.length.toByte() + part.toByteArray(Charsets.US_ASCII) } + 0
+
+    /** O mesmo pedido, mas perguntando por [name]. */
+    fun ask(m: ByteArray, q: Question, name: String): ByteArray {
+        val head = m.copyOf(12)
+        for (i in 6..11) head[i] = 0
+        return head + encode(name) + m.copyOfRange(q.end - 4, q.end)
+    }
+
+    /** Resposta para [q] dizendo que ele é apelido de [target], com os endereços vindos em [found]. */
+    fun redirect(m: ByteArray, q: Question, target: String, found: ByteArray): ByteArray {
+        val size = when (q.type) { A -> 4; AAAA -> 16; else -> 0 }
+        // Sem endereço para dar: vazio, e o app usa os do IPv4 ou IPv6.
+        val ips = if (size == 0) emptyList() else records(found).orEmpty().filter { it.type == q.type && it.size == size }
+        if (ips.isEmpty()) return reply(m, q, 0, null)
+        val name = encode(target)
+        val b = ByteBuffer.allocate(12 + name.size + ips.size * (name.size + 10 + size))
+        b.putShort(0xC00C.toShort()).putShort(CNAME.toShort()).putShort(1).putInt(60).putShort(name.size.toShort()).put(name)
+        for (r in ips) b.put(name).putShort(q.type.toShort()).putShort(1).putInt(60).putShort(size.toShort()).put(found, r.data, size)
+        return reply(m, q, 0, b.array()).also { it[7] = (1 + ips.size).toByte() }
+    }
+
+    /** Copia a resposta com a validade limitada a [max] segundos. */
+    fun shorter(m: ByteArray, max: Int): ByteArray {
+        val out = m.copyOf()
+        for (r in records(m).orEmpty()) if (r.ttl !in 0..max) ByteBuffer.wrap(out).putInt(r.data - 6, max)
+        return out
+    }
+
+    private class Record(val type: Int, val ttl: Int, val data: Int, val size: Int)
+
+    /** Registros da parte de respostas; null se a mensagem estiver estragada. */
+    private fun records(m: ByteArray): List<Record>? {
+        if (m.size < 12) return null
+        var i = 12
+        repeat(m.u16(4)) { i = (readName(m, i) ?: return null).second + 4 }
+        val out = ArrayList<Record>()
+        repeat(m.u16(6)) {
+            i = (readName(m, i) ?: return null).second
+            if (i + 10 > m.size) return null
+            val r = Record(m.u16(i), (m.u16(i + 4) shl 16) or m.u16(i + 6), i + 10, m.u16(i + 8))
+            i = r.data + r.size
+            if (i > m.size) return null
+            out += r
+        }
+        return out
+    }
+
     fun truncated(m: ByteArray) = m.size > 3 && m.u8(2) and 0x02 != 0
 
     class Answers(val aliases: List<String>, val minTtl: Int, val ok: Boolean)
 
     /** Apelidos (CNAME) e validade da resposta. */
     fun answers(m: ByteArray): Answers {
-        val none = Answers(emptyList(), 0, false)
-        if (m.size < 12) return none
-        var i = 12
-        repeat(m.u16(4)) { i = (readName(m, i) ?: return none).second + 4 }
-        val aliases = ArrayList<String>()
-        var ttl = Int.MAX_VALUE
-        repeat(m.u16(6)) {
-            i = (readName(m, i) ?: return none).second
-            if (i + 10 > m.size) return none
-            val type = m.u16(i)
-            val t = (m.u16(i + 4) shl 16) or m.u16(i + 6)
-            val size = m.u16(i + 8)
-            if (t in 0 until ttl) ttl = t
-            if (type == CNAME) readName(m, i + 10)?.let { aliases += it.first }
-            i += 10 + size
-            if (i > m.size) return none
-        }
-        val count = m.u16(6)
-        return Answers(aliases, if (count == 0) 0 else ttl, m.u8(3) and 0x0F == 0)
+        val list = records(m) ?: return Answers(emptyList(), 0, false)
+        val aliases = list.filter { it.type == CNAME }.mapNotNull { readName(m, it.data)?.first }
+        val ttl = list.minOfOrNull { if (it.ttl < 0) 0 else it.ttl } ?: 0
+        return Answers(aliases, ttl, m.u8(3) and 0x0F == 0)
     }
 }

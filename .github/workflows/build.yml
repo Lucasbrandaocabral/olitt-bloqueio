@@ -52,7 +52,7 @@ jobs:
   telas:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -75,7 +75,7 @@ jobs:
           target: google_apis
           profile: pixel_4
           disable-animations: true
-          script: python3 ci/telas.py olitt-bloqueio-teste-${{ github.run_number }}.apk
+          script: python3 ci/telas.py olitt-bloqueio-teste-${{ github.run_number }}.apk ${{ matrix.api == 34 && 'sites' || '' }}
       - name: Publicar prints
         if: always()
         env:

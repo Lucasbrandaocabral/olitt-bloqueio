@@ -31,6 +31,7 @@ class DnsEngine(
     private val tun: ParcelFileDescriptor,
     private val servers: () -> List<InetAddress>,
     private val check: (String) -> Why?,
+    private val safeSearch: () -> Boolean,
     private val appOf: (Query) -> String?,
     private val report: (String, Why?, String?) -> Unit,
 ) {
@@ -91,18 +92,26 @@ class DnsEngine(
             report(question.name, why, appOf(q))
             return
         }
+        Dns.bypass(q.payload, question)?.let {
+            send(q, it)
+            return
+        }
+        val safe = if (safeSearch()) Dns.safeSearch(question.name) else null
         val key = "${question.name}/${question.type}"
         val now = System.currentTimeMillis()
-        cache.get(key)?.takeIf { it.until > now }?.let { hit ->
-            val answer = hit.answer.copyOf()
+        val old = cache.get(key)
+        fun reuse(hit: Cached, answer: ByteArray) {
             answer[0] = q.payload[0]
             answer[1] = q.payload[1]
             send(q, answer)
             report(question.name, hit.why, appOf(q))
-            return
         }
-        val raw = resolve(q.payload)
+        if (old != null && old.until > now) return reuse(old, old.answer.copyOf())
+        val raw = if (safe == null) resolve(q.payload)
+        else resolve(Dns.ask(q.payload, question, safe))?.let { Dns.redirect(q.payload, question, safe, it) }
         if (raw == null) {
+            // Internet oscilando: melhor a última resposta conhecida do que um erro na tela.
+            if (old != null && now - old.until < STALE) return reuse(old, Dns.shorter(old.answer, 30))
             send(q, Dns.failed(q.payload, question))
             return
         }
@@ -160,5 +169,6 @@ class DnsEngine(
     companion object {
         private const val TAG = "OlittBloqueio"
         const val MTU = 8192
+        private const val STALE = 3_600_000L
     }
 }

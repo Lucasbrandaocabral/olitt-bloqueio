@@ -23,6 +23,7 @@ import androidx.core.content.ContextCompat
 import com.olitt.bloqueio.MainActivity
 import com.olitt.bloqueio.R
 import com.olitt.bloqueio.data.Filter
+import com.olitt.bloqueio.data.Kind
 import com.olitt.bloqueio.data.Prefs
 import com.olitt.bloqueio.data.Stats
 import com.olitt.bloqueio.dns.Query
@@ -101,7 +102,7 @@ class BlockService : VpnService() {
             val tun = builder.establish() ?: throw IllegalStateException("sem permissão de VPN")
             // A nova já está de pé quando a antiga fecha: a internet não cai na troca.
             val old = engine
-            engine = DnsEngine(tun, { servers }, { d -> if (paused()) null else Filter.check(d) }, ::appOf) { d, why, app ->
+            engine = DnsEngine(tun, { servers }, { d -> if (paused()) null else Filter.check(d) }, { !paused() && Prefs.kindOn(this, Kind.ADULT) }, ::appOf) { d, why, app ->
                 Stats.get(this).add(d, why, app)
             }.also { it.start() }
             old?.stop()
