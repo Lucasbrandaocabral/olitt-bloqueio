@@ -9,6 +9,8 @@ OK = {"StevenBlack", "adaway.org", "add.2o7Net", "add.Risk", "add.Spam", "Badd-B
 # Nunca barrar: sem estes, coisas comuns do celular param.
 NEVER = {"localhost", "connectivitycheck.gstatic.com", "clients3.google.com", "play.googleapis.com", "s.youtube.com", "graph.facebook.com", "t.co", "bit.ly"}
 
+# Antifraude de bancos e lojas: barrar pode travar compra ou login.
+NEVER_NETS = ("online-metrix.net", "threatmetrix.com", "sift.com", "siftscience.com", "riskified.com", "forter.com", "clearsale.com.br", "konduto.com", "nsureapi.com", "perimeterx.net", "px-cdn.net", "arkoselabs.com", "hcaptcha.com")
 def get(path):
     for i in range(6):
         try: return urllib.request.urlopen(RAW + path, timeout=60).read().decode("utf-8", "replace")
@@ -24,7 +26,7 @@ def hosts(text, sections=None):
             if m and (m[2] in sections or on): on = m[1] == "Start" and m[2] in sections
         m = re.match(r"\s*(?:0\.0\.0\.0|127\.0\.0\.1)\s+([A-Za-z0-9._-]+)", line)
         if on and m and "." in m[1] and not re.fullmatch(r"[\d.]+", m[1]): out.add(m[1].lower().rstrip("."))
-    return out - NEVER
+    return {d for d in out - NEVER if not ("." + d).endswith(tuple("." + n for n in NEVER_NETS))}
 # Lista do anudeepND: nestas empresas ela barra também servidores de que o celular precisa.
 # O que é anúncio de fabricante está, escolhido a dedo, em listas/anuncios.txt.
 CARE = {"xiaomi.com", "xiaomi.net", "mi.com", "samsung.com", "microsoft.com", "live.com", "live.net", "apple.com", "icloud.com", "whatsapp.net", "googleapis.com", "googleusercontent.com", "akamaihd.net"}
