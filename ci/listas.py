@@ -3,7 +3,7 @@
 StevenBlack/hosts junta várias fontes. Ficam de fora MVPS e someonewhocares (proíbem uso comercial),
 KADhosts (exige a mesma licença) e yoyo (não declara licença). Veja licencas/LISTAS.md.
 """
-import re, struct, sys, urllib.request
+import os, re, struct, sys, urllib.request
 RAW = "https://raw.githubusercontent.com/"
 OK = {"StevenBlack", "adaway.org", "add.2o7Net", "add.Risk", "add.Spam", "Badd-Boyz-Hosts", "hostsVN", "minecraft-hosts", "tiuxo", "UncheckyAds"}
 # Nunca barrar: sem estes, coisas comuns do celular param.
@@ -32,6 +32,7 @@ def write(out, name, exact, minimum):
     open(f"{out}/{name}.bin", "wb").write(b"OLB1" + struct.pack(">ii", len(e), len(s)) + struct.pack(f">{len(e) + len(s)}q", *e, *s))
     print(name, len(exact), "exatos,", len(s), "redes")
 out = sys.argv[1]
+os.makedirs(out, exist_ok=True)
 write(out, "anuncios", hosts(get("StevenBlack/hosts/master/hosts"), OK), 15000)
 write(out, "bets", hosts(get("Sinfonietta/hostfiles/master/gambling-hosts")) | hosts(get("StevenBlack/hosts/master/alternates/gambling-only/hosts")), 2000)
 write(out, "adulto", hosts(get("Sinfonietta/hostfiles/master/pornography-hosts")), 5000)

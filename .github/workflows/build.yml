@@ -43,7 +43,7 @@ jobs:
         run: |
           {
             echo '```'
-            grep -E "^e: |FAILED|AssertionError|error:|What went wrong" -A4 build.log | head -n 150 || true
+            grep -E "^e: |FAILED|AssertionError|error:|What went wrong" -A4 build.log 2>/dev/null | head -n 150 || echo "Falhou antes de compilar."
             echo '```'
           } > issue.md
           gh issue create --title "Build #${{ github.run_number }} falhou" --body-file issue.md
