@@ -92,7 +92,8 @@ object Updater {
                 null
             }
         } catch (e: Exception) {
-            state.value = State.Error("Não consegui procurar atualização (${e.message})")
+            android.util.Log.w("OlittBloqueio", "atualização", e)
+            state.value = State.Error("Não deu para procurar agora. Veja a internet e tente de novo.")
             null
         }
     }

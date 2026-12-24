@@ -13,7 +13,11 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         if (!Prefs.enabled(context)) return
-        runCatching { if (VpnService.prepare(context) == null) BlockService.start(context) }
-            .onFailure { Log.w("OlittBloqueio", "não religou sozinho", it) }
+        runCatching {
+            if (VpnService.prepare(context) == null) BlockService.start(context) else BlockService.tellOff(context)
+        }.onFailure {
+            Log.w("OlittBloqueio", "não religou sozinho", it)
+            BlockService.tellOff(context)
+        }
     }
 }

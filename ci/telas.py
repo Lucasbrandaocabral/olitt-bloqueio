@@ -84,11 +84,16 @@ tab("Início"); time.sleep(1); tap("Pausar"); shot("menu-pausa"); tap("5 minutos
 b, i = barred("googleads.g.doubleclick.net"); check("pausa deixa passar", i is not None and not b, i); tap("Voltar agora"); time.sleep(2); check("volta da pausa", *barred("googleads.g.doubleclick.net"))
 sh("svc wifi disable; svc data disable"); time.sleep(4); sh("svc wifi enable; svc data enable"); time.sleep(12)
 check("continua depois de trocar de rede", *barred("y3.doubleclick.net")); b, i = barred("example.org"); check("internet volta depois de trocar de rede", i is not None and not b, i)
-adb("reboot"); adb("wait-for-device", t=300)
+old = sh("cat /proc/sys/kernel/random/boot_id").strip()
+sh("svc power reboot")  # igual ao botão Reiniciar; "adb reboot" corta antes de o Android salvar as permissões
+for _ in range(100):
+    time.sleep(3); new = sh("cat /proc/sys/kernel/random/boot_id 2>/dev/null").strip()
+    if len(new) == 36 and new != old: break
+else: check("reiniciou", False)
 for _ in range(90):
     if sh("getprop sys.boot_completed").strip() == "1": break
     time.sleep(2)
-time.sleep(35); check("religa sozinho depois de reiniciar", vpn()); check("barra depois de reiniciar", *barred("y4.doubleclick.net"))
+time.sleep(45); check("religa sozinho depois de reiniciar", vpn()); check("barra depois de reiniciar", *barred("y4.doubleclick.net"))
 sh("input keyevent 82"); sh(f"am start -W -n {PKG}/.MainActivity"); time.sleep(5); shot("depois-de-reiniciar")
 x, y = wait("Proteção", exact=True); sh(f"input tap {x} {y}"); time.sleep(3); check("desliga no O", not vpn()); shot("desligado")
 b, i = barred("googleads.g.doubleclick.net"); check("internet normal desligado", i is not None and not b, i)

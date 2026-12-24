@@ -81,8 +81,9 @@ class BlockService : VpnService() {
         try {
             Filter.reload(this)
             if (networkCallback == null) watchNetwork()
-            // O Android guarda respostas de DNS em memória. Trocar o endereço do servidor o faz
-            // esquecer tudo, e a mudança (regra, bets, pausa) vale na hora.
+            // O Android guarda respostas de DNS por rede, e reaproveita a rede se a VPN nova for
+            // igual à antiga. Mudar a lista de apps de fora (aqui, repetindo este) o obriga a criar
+            // outra, com a memória vazia: a mudança (regra, bets, pausa) vale na hora.
             dns = if (dns == DNS_A) DNS_B else DNS_A
             val builder = Builder()
                 .setSession("Olitt Bloqueio")
@@ -95,7 +96,8 @@ class BlockService : VpnService() {
                 .setBlocking(true)
                 .setMetered(false)
                 .setConfigureIntent(openApp())
-            for (app in Prefs.freeApps(this) + packageName) runCatching { builder.addDisallowedApplication(app) }
+            val outside = Prefs.freeApps(this).toList() + packageName + if (dns == DNS_A) listOf(packageName) else emptyList()
+            for (app in outside) runCatching { builder.addDisallowedApplication(app) }
             val tun = builder.establish() ?: throw IllegalStateException("sem permissão de VPN")
             // A nova já está de pé quando a antiga fecha: a internet não cai na troca.
             val old = engine
@@ -106,6 +108,7 @@ class BlockService : VpnService() {
             Prefs.setEnabled(this, true)
             problem.value = null
             running.value = true
+            getSystemService(NotificationManager::class.java).cancel(2)
             if (old == null) scope.launch { housekeeping() }
         } catch (e: Exception) {
             Log.e("OlittBloqueio", "não ligou", e)
@@ -260,6 +263,21 @@ class BlockService : VpnService() {
             pausedUntil.value = until
             restart(c)
             refreshTile(c)
+        }
+
+        /** Avisa quando a proteção não conseguiu voltar sozinha, para ninguém achar que está protegido. */
+        fun tellOff(c: Context) {
+            val nm = c.getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(NotificationChannel("avisos", "Avisos", NotificationManager.IMPORTANCE_DEFAULT))
+            val open = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            nm.notify(2, NotificationCompat.Builder(c, "avisos")
+                .setSmallIcon(R.drawable.ic_block)
+                .setColor(0xFFFF5A4F.toInt())
+                .setContentTitle("A proteção está desligada")
+                .setContentText("Ela não voltou sozinha. Toque para ligar de novo.")
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build())
         }
 
         fun clock(t: Long): String = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(t))

@@ -38,10 +38,10 @@ class Stats private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "numeros.d
         }
         val now = System.currentTimeMillis()
         // O mesmo pedido repetido em seguida (IPv4, IPv6...) vira uma linha só.
-        val last = recent.take(12).firstOrNull { it.domain == domain && it.app == app && it.why == why }
+        val last = recent.take(12).firstOrNull { it.domain == domain && it.why == why && (it.app == app || it.app == null || app == null) }
         if (last != null) {
             recent.remove(last)
-            recent.addFirst(last.copy(time = now, count = last.count + 1))
+            recent.addFirst(last.copy(time = now, app = app ?: last.app, count = last.count + 1))
         } else {
             recent.addFirst(Event(nextId++, now, domain, why, app, 1))
             if (recent.size > 500) recent.removeLast()
@@ -119,13 +119,13 @@ class Stats private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "numeros.d
 /** Troca o endereço técnico pelo nome de quem está por trás. */
 object Owners {
     private val known = mapOf(
-        "Google" to "doubleclick.net googlesyndication.com googleadservices.com google-analytics.com app-measurement.com googletagservices.com admob.com 2mdn.net googletagmanager.com crashlytics.com",
+        "Google" to "doubleclick.net googlesyndication.com googleadservices.com google-analytics.com app-measurement.com googletagservices.com admob.com 2mdn.net googletagmanager.com crashlytics.com google.com",
         "Facebook" to "an.facebook.com pixel.facebook.com",
         "Amazon" to "amazon-adsystem.com",
         "Unity" to "unityads.unity3d.com", "AppLovin" to "applovin.com applvn.com", "ironSource" to "ironsrc.com ironsrc.mobi supersonicads.com",
         "Criteo" to "criteo.com criteo.net", "Taboola" to "taboola.com taboolasyndication.com", "Outbrain" to "outbrain.com outbrainimg.com zemanta.com",
         "TikTok" to "pangleglobal.com pangle.io analytics.tiktok.com ads.tiktok.com", "Vungle" to "vungle.com liftoff.io", "InMobi" to "inmobi.com inmobicdn.net",
-        "Xandr" to "adnxs.com", "The Trade Desk" to "adsrvr.org", "Teads" to "teads.tv", "Hotjar" to "hotjar.com", "Comscore" to "scorecardresearch.com",
+        "Xandr" to "adnxs.com", "The Trade Desk" to "adsrvr.org", "Teads" to "teads.tv", "Hotjar" to "hotjar.com", "Comscore" to "scorecardresearch.com", "Chartbeat" to "chartbeat.com chartbeat.net", "Permutive" to "permutive.app permutive.com",
     ).flatMap { (n, ds) -> ds.split(' ').map { it to n } }.toMap()
     private val second = setOf("com", "net", "org", "gov", "bet", "co", "edu", "blog", "ind", "art", "tv")
 
