@@ -24,6 +24,12 @@ object Prefs {
     fun pausedUntil(c: Context) = sp(c).getLong("paused_until", 0)
     fun setPausedUntil(c: Context, t: Long) = sp(c).edit().putLong("paused_until", t).apply()
 
+    /** Modo casa: filtrar os outros aparelhos do Wi-Fi; [homeRoot] atende também o roteador. */
+    fun home(c: Context) = sp(c).getBoolean("home", false)
+    fun setHome(c: Context, on: Boolean) = sp(c).edit().putBoolean("home", on).apply()
+    fun homeRoot(c: Context) = sp(c).getBoolean("home_root", false)
+    fun setHomeRoot(c: Context, on: Boolean) = sp(c).edit().putBoolean("home_root", on).apply()
+
     fun kindOn(c: Context, k: Kind) = sp(c).getBoolean("kind_${k.key}", k == Kind.ADS)
     fun setKind(c: Context, k: Kind, on: Boolean) = sp(c).edit().putBoolean("kind_${k.key}", on).apply()
 

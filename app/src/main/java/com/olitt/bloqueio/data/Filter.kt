@@ -14,6 +14,9 @@ object Filter {
     private class Rules(val lists: List<Pair<Why, BlockList>>, val allowed: Set<String>, val denied: Set<String>)
 
     @Volatile private var rules = Rules(emptyList(), emptySet(), emptySet())
+    /** Muda a cada recarga; quem guarda respostas usa para saber que ficaram velhas. */
+    @Volatile var version = 0
+        private set
     private val cache = HashMap<Kind, BlockList>()
 
     fun file(c: Context, k: Kind) = File(c.filesDir, "${k.key}.bin")
@@ -33,6 +36,7 @@ object Filter {
             Why.valueOf(k.name) to list
         }
         rules = Rules(lists, Prefs.allowed(c), Prefs.denied(c))
+        version++
     }
 
     fun check(domain: String): Why? {

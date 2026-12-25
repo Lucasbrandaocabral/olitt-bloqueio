@@ -27,6 +27,8 @@ import com.olitt.bloqueio.data.Kind
 import com.olitt.bloqueio.data.Prefs
 import com.olitt.bloqueio.data.Stats
 import com.olitt.bloqueio.dns.Query
+import com.olitt.bloqueio.dns.Resolver
+import com.olitt.bloqueio.home.HomeService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -102,7 +104,7 @@ class BlockService : VpnService() {
             val tun = builder.establish() ?: throw IllegalStateException("sem permissão de VPN")
             // A nova já está de pé quando a antiga fecha: a internet não cai na troca.
             val old = engine
-            engine = DnsEngine(tun, { servers }, { d -> if (paused()) null else Filter.check(d) }, { !paused() && Prefs.kindOn(this, Kind.ADULT) }, ::appOf) { d, why, app ->
+            engine = DnsEngine(tun, Resolver({ servers }, { d -> if (paused()) null else Filter.check(d) }, { !paused() && Prefs.kindOn(this, Kind.ADULT) }), ::appOf) { d, why, app ->
                 Stats.get(this).add(d, why, app)
             }.also { it.start() }
             old?.stop()
@@ -139,7 +141,9 @@ class BlockService : VpnService() {
 
     private fun watchNetwork() {
         fun use(lp: LinkProperties?) {
-            val found = lp?.dnsServers.orEmpty().filter { it.hostAddress != DNS_A && it.hostAddress != DNS_B }
+            // No modo casa o roteador pode apontar para este celular: perguntar a si mesmo não teria fim.
+            val own = lp?.linkAddresses.orEmpty().map { it.address }
+            val found = lp?.dnsServers.orEmpty().filter { it.hostAddress != DNS_A && it.hostAddress != DNS_B && it !in own }
             val next = (found.take(3) + FALLBACK).distinct()
             if (next != servers) {
                 servers = next
@@ -256,6 +260,7 @@ class BlockService : VpnService() {
         /** Aplica a lista de apps liberados. */
         fun restart(c: Context) {
             if (running.value) send(c, RESTART)
+            HomeService.reload(c)
         }
 
         fun pause(c: Context, minutes: Int) {

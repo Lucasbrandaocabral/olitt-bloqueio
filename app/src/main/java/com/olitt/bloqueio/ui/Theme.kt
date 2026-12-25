@@ -167,27 +167,26 @@ fun InfoCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
 
 class NavItem(val label: String, val icon: Int)
 
-/** Barra de abas: a aba atual vira uma pílula azul com o nome. */
+/** Barra de abas: ícone em cima, nome embaixo; a atual fica coral. */
 @Composable
 fun OlittNavBar(items: List<NavItem>, current: Int, onSelect: (Int) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(Paper).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        Modifier.fillMaxWidth().background(Paper).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         items.forEachIndexed { i, item ->
-            val active = i == current
-            val tint = Navy
-            Row(
+            Column(
                 Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(if (active) Coral else Paper)
+                    .weight(1f)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(if (i == current) Coral else Paper)
                     .clickable(role = Role.Tab, onClickLabel = item.label) { onSelect(i) }
-                    .padding(horizontal = 14.dp, vertical = 13.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                Icon(painterResource(item.icon), contentDescription = null, tint = tint)
-                Text(item.label, style = MaterialTheme.typography.labelLarge, color = tint, maxLines = 1, softWrap = false)
+                Icon(painterResource(item.icon), contentDescription = null, tint = Navy)
+                Text(item.label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = Navy, maxLines = 1, softWrap = false)
             }
         }
     }

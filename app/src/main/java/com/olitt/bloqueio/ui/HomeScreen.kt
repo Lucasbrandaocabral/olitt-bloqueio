@@ -181,7 +181,7 @@ fun HomeScreen(onTurnOn: () -> Unit, onSettings: () -> Unit) {
             if (n != null && n.week.any { it.total > 0 }) {
                 WeekCard(n.week)
                 if (n.owners.isNotEmpty()) TopCard("Quem mais tentou", "Donos dos anúncios barrados na semana", n.owners)
-                if (n.apps.isNotEmpty()) TopCard("De onde vieram", "Apps que mais chamaram anúncio na semana", n.apps)
+                if (n.apps.isNotEmpty()) TopCard("De onde vieram", "Apps e aparelhos que mais chamaram anúncio", n.apps)
             } else {
                 InfoCard {
                     Text("Os números aparecem aqui", style = MaterialTheme.typography.titleMedium)

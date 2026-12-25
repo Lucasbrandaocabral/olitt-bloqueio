@@ -28,7 +28,9 @@ import com.olitt.bloqueio.data.ListWorker
 import com.olitt.bloqueio.data.Prefs
 import com.olitt.bloqueio.ui.ActivityScreen
 import com.olitt.bloqueio.ui.AppsScreen
+import com.olitt.bloqueio.home.HomeService
 import com.olitt.bloqueio.ui.HomeScreen
+import com.olitt.bloqueio.ui.HouseScreen
 import com.olitt.bloqueio.ui.NavItem
 import com.olitt.bloqueio.ui.OlittNavBar
 import com.olitt.bloqueio.ui.OlittTheme
@@ -50,6 +52,7 @@ class MainActivity : ComponentActivity() {
         BlockService.pausedUntil.value = Prefs.pausedUntil(this)
         // Se o Android tiver fechado a proteção, volta ao abrir o app.
         if (Prefs.enabled(this) && !BlockService.running.value && VpnService.prepare(this) == null) BlockService.start(this)
+        if (Prefs.home(this) && !HomeService.running.value) HomeService.start(this)
         setContent { OlittTheme { App() } }
     }
 }
@@ -57,6 +60,7 @@ class MainActivity : ComponentActivity() {
 private val tabs = listOf(
     NavItem("Início", R.drawable.ic_block),
     NavItem("Atividade", R.drawable.ic_activity),
+    NavItem("Casa", R.drawable.ic_house),
     NavItem("Ajustes", R.drawable.ic_tune),
 )
 
@@ -81,6 +85,11 @@ private fun App() {
         if (Build.VERSION.SDK_INT >= 33) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS) else turnOnNow()
     }
 
+    val askNotifyHome = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { HomeService.start(ctx) }
+    fun houseOn() {
+        if (Build.VERSION.SDK_INT >= 33) askNotifyHome.launch(Manifest.permission.POST_NOTIFICATIONS) else HomeService.start(ctx)
+    }
+
     if (!welcomed) {
         WelcomeScreen {
             Prefs.setWelcomed(ctx)
@@ -98,8 +107,9 @@ private fun App() {
     Scaffold(containerColor = Paper, bottomBar = { OlittNavBar(tabs, tab) { tab = it } }) { padding ->
         Box(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
             when (tab) {
-                0 -> HomeScreen(onTurnOn = { turnOn() }, onSettings = { tab = 2 })
+                0 -> HomeScreen(onTurnOn = { turnOn() }, onSettings = { tab = 3 })
                 1 -> ActivityScreen()
+                2 -> HouseScreen(onTurnOn = { houseOn() })
                 else -> SettingsScreen(onApps = { inner = "apps" }, onRules = { inner = "regras" })
             }
         }

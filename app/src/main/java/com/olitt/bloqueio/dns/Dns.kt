@@ -156,6 +156,34 @@ object Dns {
         return out
     }
 
+    /** Pergunta nova por [name]; null se o nome não couber num pedido. */
+    fun query(name: String, type: Int): ByteArray? {
+        val parts = name.split('.')
+        if (name.length > 253 || parts.any { it.isEmpty() || it.length > 63 }) return null
+        val id = kotlin.random.Random.nextInt(65536)
+        return byteArrayOf((id shr 8).toByte(), id.toByte(), 1, 0, 0, 1, 0, 0, 0, 0, 0, 0) + encode(name) + byteArrayOf(0, type.toByte(), 0, 1)
+    }
+
+    /** Endereços que vieram na resposta. */
+    fun addresses(m: ByteArray, type: Int): List<java.net.InetAddress> =
+        records(m).orEmpty().filter { it.type == type && it.size == if (type == A) 4 else 16 }
+            .map { java.net.InetAddress.getByAddress(m.copyOfRange(it.data, it.data + it.size)) }
+            .filterNot { it.isAnyLocalAddress }
+
+    /** Resposta com um endereço IPv4 fixo (ou vazia). */
+    fun here(m: ByteArray, q: Question, ip: ByteArray?): ByteArray {
+        if (q.type != A || ip == null || ip.size != 4) return reply(m, q, 0, null)
+        val r = ByteBuffer.allocate(16).putShort(0xC00C.toShort()).putShort(1).putShort(1).putInt(10).putShort(4).put(ip)
+        return reply(m, q, 0, r.array())
+    }
+
+    /** Quem pergunta sem EDNS só aceita 512 bytes: se não couber, avisa para repetir por TCP. */
+    fun fit(asked: ByteArray, answer: ByteArray): ByteArray {
+        if (answer.size <= 512 || asked.u16(10) > 0) return answer
+        val q = question(asked) ?: return answer
+        return reply(asked, q, 0, null).also { it[2] = (it.u8(2) or 0x02).toByte() }
+    }
+
     private class Record(val type: Int, val ttl: Int, val data: Int, val size: Int)
 
     /** Registros da parte de respostas; null se a mensagem estiver estragada. */
