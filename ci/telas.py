@@ -113,9 +113,9 @@ def run(*c, t=60):
 def forward(): adb("forward", "tcp:18118", "tcp:8118"); adb("forward", "tcp:15300", "tcp:5300")
 def web(url, *a): return run("curl", "-s", "-m", "25", "-x", "http://127.0.0.1:18118", "-o", "/dev/null", "-w", "%{http_code} %{http_connect} %{size_download} %{speed_download}", *a, url)
 def digs(d, port, *a): return run("dig", "+short", "+time=5", "+tries=2", *a, "-p", str(port), "@127.0.0.1", d).strip()
-def udp53(ip, d):  # pergunta de dentro do celular, pela porta 53 do endereço do Wi-Fi
+def udp53(ip, d, port=53):  # pergunta de dentro do celular, pela porta 53 do endereço do Wi-Fi
     q = "\\x12\\x34\\x01\\x00\\x00\\x01\\x00\\x00\\x00\\x00\\x00\\x00" + "".join("\\x%02x%s" % (len(x), x) for x in d.split(".")) + "\\x00\\x00\\x01\\x00\\x01"
-    return sh(f"printf '{q}' | timeout 6 nc -u -w 3 {ip} 53 | xxd -p | tr -d '\\n'").strip()
+    return sh(f"(printf '{q}'; sleep 2) | timeout 6 nc -u -w 3 {ip} {port} | xxd -p | tr -d '\\n'").strip()
 tab("Casa"); time.sleep(1); shot("casa-desligada"); tap("Ligar o modo casa"); time.sleep(5)
 if find("Allow", exact=True): tap("Allow", exact=True); time.sleep(3)
 shot("casa-ligada"); say("casa:", texts()); forward()
@@ -138,7 +138,11 @@ adb("root"); time.sleep(4); adb("wait-for-device"); forward()
 script = f"IP={lan}\nPORTA=5300\nLIGAR=%d\n" + open("app/src/main/assets/casa.sh").read()
 open("on.sh", "w").write(script % 1); open("off.sh", "w").write(script % 0); adb("push", "on.sh", "/data/local/tmp/on.sh"); adb("push", "off.sh", "/data/local/tmp/off.sh")
 r = sh("sh /data/local/tmp/on.sh; sh /data/local/tmp/on.sh"); check("root liga duas vezes sem erro", r.count("PRONTO") == 2, r); say(sh("iptables -w -t nat -S | grep OLITT"))
-r = udp53(lan, "ad.doubleclick.net"); check("root: porta 53 barra", r.startswith("1234") and r.endswith("00000000"), r); r = udp53(lan, "example.com"); check("root: porta 53 passa", r.startswith("1234") and not r.endswith("00000000"), r)
+say("direto na 5300:", udp53(lan, "ad.doubleclick.net", 5300)); r = udp53(lan, "ad.doubleclick.net"); check("root: porta 53 barra", r.startswith("1234") and r.endswith("00000000"), r); r = udp53(lan, "example.com"); check("root: porta 53 passa", r.startswith("1234") and not r.endswith("00000000"), r)
+# de fora para dentro, como um PC da casa: o emulador entrega no 10.0.2.15
+say(sh("ip -4 -o addr")); adb("emu", "redir", "add", "udp:15353:53"); say("redir:", adb("emu", "redir", "list").decode())
+sh("sed -i 's/^IP=.*/IP=10.0.2.15/' /data/local/tmp/on.sh; sh /data/local/tmp/on.sh")
+say("de fora, barrado:", digs("ad.doubleclick.net", 15353), "passa:", digs("example.com", 15353)); say(sh("iptables -w -t nat -L OLITT -v -n"))
 sh("sh /data/local/tmp/off.sh"); r = sh("iptables -w -t nat -S | grep -c OLITT").strip(); check("root desliga sem deixar rastro", r == "0", r)
 tab("Início"); time.sleep(1)
 sh("svc wifi disable; svc data disable"); time.sleep(4); sh("svc wifi enable; svc data enable"); time.sleep(12)

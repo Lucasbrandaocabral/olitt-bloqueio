@@ -11,7 +11,7 @@ import com.olitt.bloqueio.dns.Query
 import com.olitt.bloqueio.dns.Resolver
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.util.concurrent.SynchronousQueue
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
@@ -27,7 +27,8 @@ class DnsEngine(
     private val report: (String, Why?, String?) -> Unit,
 ) {
     private val pipe = Os.pipe()
-    private val pool = ThreadPoolExecutor(2, 64, 20, TimeUnit.SECONDS, SynchronousQueue(), ThreadPoolExecutor.DiscardPolicy())
+    private val pool = ThreadPoolExecutor(48, 48, 20, TimeUnit.SECONDS, LinkedBlockingQueue(4000), ThreadPoolExecutor.DiscardPolicy())
+        .apply { allowCoreThreadTimeOut(true) } // rajada espera na fila em vez de se perder
     private val out = FileOutputStream(tun.fileDescriptor)
     @Volatile private var running = true
 

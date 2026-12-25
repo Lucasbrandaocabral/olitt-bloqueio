@@ -13,6 +13,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.nio.channels.ServerSocketChannel
 import java.nio.channels.SocketChannel
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -55,6 +56,8 @@ class HouseServer(
     }
 
     private val pool = ThreadPoolExecutor(2, 160, 20, TimeUnit.SECONDS, SynchronousQueue())
+    private val dnsPool = ThreadPoolExecutor(48, 48, 20, TimeUnit.SECONDS, LinkedBlockingQueue(4000), ThreadPoolExecutor.DiscardPolicy())
+        .apply { allowCoreThreadTimeOut(true) }
     private val pump = Pump()
     @Volatile private var running = true
 
@@ -69,7 +72,7 @@ class HouseServer(
             val port = p.port
             val m = buf.copyOf(p.length)
             if (allow(from)) runCatching {
-                pool.execute {
+                dnsPool.execute {
                     runCatching {
                         answer(m, from)?.let { a ->
                             val fit = Dns.fit(m, a)
@@ -87,6 +90,7 @@ class HouseServer(
         runCatching { tcp.close() }
         runCatching { udp.close() }
         pool.shutdownNow()
+        dnsPool.shutdownNow()
         pump.stop()
         resolver.close()
     }
