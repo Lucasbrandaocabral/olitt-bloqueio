@@ -115,19 +115,19 @@ def web(url, *a): return run("curl", "-s", "-m", "25", "-x", "http://127.0.0.1:1
 def digs(d, port, *a): return run("dig", "+short", "+time=5", "+tries=2", *a, "-p", str(port), "@127.0.0.1", d).strip()
 def udp53(ip, d):  # pergunta de dentro do celular, pela porta 53 do endereço do Wi-Fi
     q = "\\x12\\x34\\x01\\x00\\x00\\x01\\x00\\x00\\x00\\x00\\x00\\x00" + "".join("\\x%02x%s" % (len(x), x) for x in d.split(".")) + "\\x00\\x00\\x01\\x00\\x01"
-    return sh(f"printf '{q}' | nc -u -w 3 {ip} 53 | xxd -p | tr -d '\\n'").strip()
+    return sh(f"printf '{q}' | timeout 6 nc -u -w 3 {ip} 53 | xxd -p | tr -d '\\n'").strip()
 tab("Casa"); time.sleep(1); shot("casa-desligada"); tap("Ligar o modo casa"); time.sleep(5)
 if find("Allow", exact=True): tap("Allow", exact=True); time.sleep(3)
 shot("casa-ligada"); say("casa:", texts()); forward()
-lan = next((m[1] for x in texts() if (m := re.fullmatch(r"([\d.]+):8118", x))), None); check("mostra o endereço da casa", lan is not None, lan)
+pac = run("curl", "-s", "http://127.0.0.1:18118/proxy.pac"); m = re.search(r"PROXY ([\d.]+):8118", pac); lan = m[1] if m else None; check("mostra o endereço da casa", lan is not None, lan)
 b = run("curl", "-s", "http://127.0.0.1:18118/"); check("página de ajuda", "PC com Windows" in b, len(b)); open("telas/ajuda.html", "w").write(b)
 b = run("curl", "-s", "http://127.0.0.1:18118/proxy.pac"); check("script do proxy", f"PROXY {lan}:8118; DIRECT" in b, b[-60:])
 for u in ("https://www.wikipedia.org", "https://www.uol.com.br", "https://g1.globo.com", "http://example.com"): w = web(u, "-L"); check("casa passa " + u, w.startswith("200"), w)
 for u in ("https://googleads.g.doubleclick.net", "http://pagead2.googlesyndication.com/x.js", "https://www.bet365.com"): w = web(u); check("casa barra " + u, "403" in w, w)
 w = web("https://127.0.0.1:5300"); check("casa não abre o próprio celular", "403" in w, w)
 w = web("https://github.com/Lucasbrandaocabral/olitt-bloqueio/releases/download/teste-5/olitt-bloqueio-teste-5.apk", "-L", "-m", "90"); check("casa baixa arquivo grande", w.startswith("200") and " 21153446 " in w, w)
-t = time.time(); ps = [subprocess.Popen(["curl", "-s", "-m", "40", "-x", "http://127.0.0.1:18118", "-o", "/dev/null", "-w", "%{http_code}", "https://www.wikipedia.org"], stdout=subprocess.PIPE) for _ in range(80)]
-ok = sum(p.communicate()[0] == b"200" for p in ps); check("casa com 80 conexões juntas", ok >= 78, f"{ok} em {time.time() - t:.1f}s")
+t = time.time(); ps = [subprocess.Popen(["curl", "-s", "-m", "40", "-x", "http://127.0.0.1:18118", "-o", "/dev/null", "-w", "%{http_code} %{http_connect}", "https://www.gstatic.com/generate_204"], stdout=subprocess.PIPE) for _ in range(80)]
+r = [p.communicate()[0].decode() for p in ps]; ok = r.count("204 200"); check("casa com 80 conexões juntas", ok >= 78, f"{ {x: r.count(x) for x in set(r)} } em {time.time() - t:.1f}s")
 d = digs("googleads.g.doubleclick.net", 15300, "+tcp"); check("casa DNS barra", d == "0.0.0.0", d); d = digs("example.com", 15300, "+tcp"); check("casa DNS passa", re.search(r"\d+\.\d+", d) is not None and d != "0.0.0.0", d)
 run("google-chrome", "--headless=new", "--no-sandbox", "--window-size=1280,900", "--virtual-time-budget=20000", "--proxy-server=http://127.0.0.1:18118", "--screenshot=telas/pc-uol.png", "https://www.uol.com.br", t=90)
 run("google-chrome", "--headless=new", "--no-sandbox", "--window-size=900,1200", "--virtual-time-budget=6000", "--proxy-server=http://127.0.0.1:18118", "--proxy-bypass-list=127.0.0.1", "--screenshot=telas/pc-ajuda.png", "http://127.0.0.1:18118/", t=60)

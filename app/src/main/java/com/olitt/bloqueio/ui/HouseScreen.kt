@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -35,7 +34,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -90,30 +92,32 @@ fun HouseScreen(onTurnOn: () -> Unit) {
             delay(1_500)
         }
     }
-    val background by animateColorAsState(if (running) Navy else MistHigh, tween(350), label = "casa")
-    val ink = if (running) Color.White else Navy
+    val background by animateColorAsState(if (running) Sun else MistHigh, tween(350), label = "casa")
+    val scroll = rememberScrollState()
+    var heroHeight by remember { mutableIntStateOf(Int.MAX_VALUE) }
+    val strip = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val pastHero by remember { derivedStateOf { scroll.value > heroHeight - 80 } }
 
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp)).background(background)
-                    .padding(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()).padding(horizontal = 24.dp, vertical = 24.dp),
+                Modifier.fillMaxWidth().onSizeChanged { heroHeight = it.height }.clip(RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp)).background(background)
+                    .padding(top = strip).padding(horizontal = 24.dp, vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                HouseMark(background, if (running) Sun else Color(0xFFB9BCDF), Modifier.size(150.dp))
+                HouseMark(background, if (running) Coral else Color(0xFFB9BCDF), Modifier.size(150.dp))
                 Text(
                     if (!running) "Modo casa" else if (root) "Casa protegida" else "Modo casa ligado",
-                    style = MaterialTheme.typography.headlineLarge, color = ink, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp),
+                    style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp),
                 )
                 Text(
                     if (!running) "Este celular barra os anúncios do PC, da TV e dos outros celulares da casa."
                     else if (address == null) "Conecte este celular ao Wi-Fi de casa."
                     else if (root) "Atendendo a rede toda." else "Atendendo os aparelhos que você ligar a ele.",
-                    style = MaterialTheme.typography.bodyLarge, color = ink, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp),
                 )
                 Button(
                     onClick = { if (running) HomeService.stop(ctx) else onTurnOn() },
-                    colors = if (running) ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Navy) else ButtonDefaults.buttonColors(),
                     modifier = Modifier.padding(top = 18.dp).height(54.dp),
                 ) { Text(if (running) "Desligar o modo casa" else "Ligar o modo casa") }
             }
@@ -163,6 +167,8 @@ fun HouseScreen(onTurnOn: () -> Unit) {
                 }
             }
         }
+        // Mantém a hora e a bateria legíveis enquanto a tela rola.
+        Box(Modifier.fillMaxWidth().height(strip).background(if (pastHero) Paper else background))
     }
 }
 
