@@ -64,7 +64,7 @@ for d in ("google.com", "globo.com", "itau.com.br", "whatsapp.com", "wikipedia.o
 b, i = barred("bet365.com"); check("bet passa com a opção desligada", not b and i is not None, i)
 # muitos pedidos de uma vez
 t = time.time(); out = sh("for i in $(seq 1 150); do (ping -c 1 -W 1 x$i.doubleclick.net 2>&1 | head -1) & done; wait"); ok = out.count("(0.0.0.0)") + out.count("(127.0.0.1)")
-check("150 pedidos juntos", ok >= 148, f"{ok} em {time.time() - t:.1f}s")
+check("150 pedidos juntos", ok >= 148, f"{ok} em {time.time() - t:.1f}s"); say("diferentes:", [l for l in out.splitlines() if "(127.0.0.1)" not in l and "(0.0.0.0)" not in l][:12])
 sh("am start -a android.intent.action.VIEW -d https://www.uol.com.br"); time.sleep(8)
 for t in ("Accept & continue", "Use without an account", "No thanks", "Got it", "No, thanks"):
     p = find(t)
@@ -140,21 +140,25 @@ open("on.sh", "w").write(script % 1); open("off.sh", "w").write(script % 0); adb
 r = sh("sh /data/local/tmp/on.sh; sh /data/local/tmp/on.sh"); check("root liga duas vezes sem erro", r.count("PRONTO") == 2, r); say(sh("iptables -w -t nat -S | grep OLITT"))
 say("direto na 5300:", udp53(lan, "ad.doubleclick.net", 5300)); r = udp53(lan, "ad.doubleclick.net"); check("root: porta 53 barra", r.startswith("1234") and r.endswith("00000000"), r); r = udp53(lan, "example.com"); check("root: porta 53 passa", r.startswith("1234") and not r.endswith("00000000"), r)
 # Um "PC" separado, ligado por cabo virtual, com o endereço 10.0.2.77
-open("pc.sh", "w").write(f"""
-unshare -n sleep 600 & P=$!; sleep 1
-ip link add olitt0 type veth peer name olitt1 || exit 1
-ip link set olitt1 netns $P; ip link set olitt0 up
-ip route add 10.0.2.77 dev olitt0 table 99; ip rule add to 10.0.2.77 lookup 99 prio 10
-N="nsenter -t $P -n"
-$N ip link set lo up; $N ip addr add 10.0.2.77/24 dev olitt1; $N ip link set olitt1 up; sleep 2
-echo $P > /data/local/tmp/pc
+def bits(d): return "\\x12\\x34\\x01\\x00\\x00\\x01" + "\\x00" * 6 + "".join("\\x%02x%s" % (len(x), x) for x in d.split(".")) + "\\x00\\x00\\x01\\x00\\x01"
+open("pc.sh", "w").write(f"""cd /data/local/tmp
+for i in 1 2 3 4 5 6 7 8 9 10; do ip link show olitt1 >/dev/null 2>&1 && break; sleep 1; done
+ip link set lo up; ip addr add 10.0.2.77/24 dev olitt1; ip link set olitt1 up; sleep 3
+(printf '{bits("ad.doubleclick.net")}'; sleep 2) | timeout 6 nc -u -w 3 {lan} 53 | xxd -p > pc1
+(printf '{bits("example.com")}'; sleep 2) | timeout 6 nc -u -w 3 {lan} 53 | xxd -p > pc2
+ip addr > pc3; ip neigh >> pc3
 """)
-adb("push", "pc.sh", "/data/local/tmp/pc.sh"); r = sh("sh /data/local/tmp/pc.sh </dev/null >/data/local/tmp/pc.log 2>&1; cat /data/local/tmp/pc.log /data/local/tmp/pc"); say("pc separado:", r)
-P = r.split()[-1] if r.split() else ""
-def pc(d): return udp53(lan, d, "53", f"nsenter -t {P} -n ")
-r = pc("ad.doubleclick.net"); check("PC separado pela porta 53: barra", r.startswith("1234") and r.endswith("00000000"), r)
-r = pc("example.com"); check("PC separado pela porta 53: passa", r.startswith("1234") and not r.endswith("00000000"), r); say(sh("iptables -w -t nat -L OLITT -v -n"))
-sh(f"kill {P}; ip rule del prio 10; ip link del olitt0")
+open("cabo.sh", "w").write("""cd /data/local/tmp; rm -f pc1 pc2 pc3
+unshare -n sh pc.sh & P=$!; sleep 1
+ip link add olitt0 type veth peer name olitt1; ip link set olitt1 netns $P; ip link set olitt0 up
+ip route add 10.0.2.77 dev olitt0 table 99; ip rule add to 10.0.2.77 lookup 99 prio 10
+wait $P
+ip rule del prio 10; ip link del olitt0
+""")
+for f in ("pc.sh", "cabo.sh"): adb("push", f, "/data/local/tmp/" + f)
+say("cabo:", sh("sh /data/local/tmp/cabo.sh 2>&1; cat /data/local/tmp/pc3"))
+r = "".join(sh("cat /data/local/tmp/pc1").split()); check("PC separado pela porta 53: barra", r.startswith("1234") and r.endswith("00000000"), r)
+r = "".join(sh("cat /data/local/tmp/pc2").split()); check("PC separado pela porta 53: passa", r.startswith("1234") and not r.endswith("00000000"), r); say(sh("iptables -w -t nat -L OLITT -v -n"))
 sh("sh /data/local/tmp/off.sh"); r = sh("iptables -w -t nat -S | grep -c OLITT").strip(); check("root desliga sem deixar rastro", r == "0", r)
 tab("Início"); time.sleep(1)
 sh("svc wifi disable; svc data disable"); time.sleep(4); sh("svc wifi enable; svc data enable"); time.sleep(12)
