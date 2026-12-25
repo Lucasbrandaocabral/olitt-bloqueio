@@ -123,6 +123,7 @@ class HomeService : Service() {
         upstream = (found?.first?.dnsServers.orEmpty().filter { it !in own && !it.isLinkLocalAddress }.take(2) + FALLBACK).distinct()
         val ip = lan?.address?.hostAddress
         address.value = ip
+        server?.moved()
         if (ip != null && Prefs.homeRoot(this) && redirected != ip) useRoot()
     }
 

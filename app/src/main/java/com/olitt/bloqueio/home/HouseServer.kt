@@ -39,6 +39,7 @@ class HouseServer(
     }
     private val tcp = ServerSocket()
     private val udp: DatagramSocket
+    private var lanUdp: DatagramSocket? = null
     val proxyPort = web.socket().localPort
     val dnsPort: Int
 
@@ -47,7 +48,7 @@ class HouseServer(
             tcp.reuseAddress = true
             tcp.bind(InetSocketAddress(dnsPort), 32)
             this.dnsPort = tcp.localPort
-            udp = DatagramSocket(this.dnsPort)
+            udp = DatagramSocket(this.dnsPort, InetAddress.getByName("127.0.0.1"))
         } catch (e: Exception) {
             runCatching { web.close() }
             runCatching { tcp.close() }
@@ -64,31 +65,49 @@ class HouseServer(
     fun start() {
         run("olitt-casa-web") { web.accept().let { c -> serve(c.socket()) { client(c) } } }
         run("olitt-casa-dns-tcp") { tcp.accept().let { c -> serve(c) { dnsOverTcp(c) } } }
+        listen(udp)
+        moved()
+    }
+
+    /**
+     * O UDP responde pelo endereço em que está preso. Solto, o Android escolheria um por conta
+     * própria, e quem veio pelo desvio da porta 53 não reconheceria a resposta.
+     */
+    @Synchronized
+    fun moved() {
+        val ip = me()
+        if (!running || lanUdp?.localAddress == ip) return
+        runCatching { lanUdp?.close() }
+        lanUdp = if (ip == null || ip.isLoopbackAddress) null else runCatching { DatagramSocket(dnsPort, ip) }.getOrNull()?.also { listen(it) }
+    }
+
+    private fun listen(socket: DatagramSocket) = Thread({
         val buf = ByteArray(4096)
-        run("olitt-casa-dns") {
+        while (running && !socket.isClosed) try {
             val p = DatagramPacket(buf, buf.size)
-            udp.receive(p)
+            socket.receive(p)
             val from = p.address
             val port = p.port
             val m = buf.copyOf(p.length)
-            if (allow(from)) runCatching {
-                dnsPool.execute {
-                    runCatching {
-                        answer(m, from)?.let { a ->
-                            val fit = Dns.fit(m, a)
-                            udp.send(DatagramPacket(fit, fit.size, from, port))
-                        }
+            if (allow(from)) dnsPool.execute {
+                runCatching {
+                    answer(m, from)?.let { a ->
+                        val fit = Dns.fit(m, a)
+                        socket.send(DatagramPacket(fit, fit.size, from, port))
                     }
                 }
             }
+        } catch (_: Exception) {
+            if (running && !socket.isClosed) Thread.sleep(50)
         }
-    }
+    }, "olitt-casa-dns").also { it.isDaemon = true }.start()
 
     fun stop() {
         running = false
         runCatching { web.close() }
         runCatching { tcp.close() }
         runCatching { udp.close() }
+        synchronized(this) { runCatching { lanUdp?.close() } }
         pool.shutdownNow()
         dnsPool.shutdownNow()
         pump.stop()
